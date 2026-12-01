@@ -1,12 +1,10 @@
 # Harvia
 
-Saunas Harvia MyHarvia
+Control your Harvia saunas (Xenio WiFi controllers) from Gladys through the MyHarvia cloud.
 
-_Intégration Harvia pour Gladys Assistant._
+_Unofficial: not affiliated with Harvia._
 
 An external integration for [Gladys Assistant](https://gladysassistant.com), built with the official SDK [`@gladysassistant/integration-sdk`](https://github.com/GladysAssistant/integration-sdk-js) (`^0.16.1`), from the [official JavaScript template](https://github.com/GladysAssistant/integration-template-js).
-
-> Status: in development. Follow the progress in the [issues](https://github.com/gboulvin/gladys-harvia/issues).
 
 ## Install
 

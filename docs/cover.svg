@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 534" width="800" height="534">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3b2314"/>
+      <stop offset="1" stop-color="#1c0f08"/>
+    </linearGradient>
+    <linearGradient id="glow" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#e8541a"/>
+      <stop offset="1" stop-color="#ffb347"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="534" fill="url(#bg)"/>
+  <!-- wooden bench slats -->
+  <g fill="#6b4226" opacity="0.55">
+    <rect x="0" y="488" width="800" height="18"/>
+    <rect x="0" y="512" width="800" height="22"/>
+  </g>
+  <!-- heater with stones -->
+  <g transform="translate(-50 -100)"><rect x="535" y="285" width="170" height="150" rx="12" fill="#2b2b2e"/>
+  <rect x="535" y="285" width="170" height="26" rx="12" fill="#444448"/>
+  <g fill="#8a8a90">
+    <circle cx="570" cy="268" r="22"/><circle cx="615" cy="262" r="26"/>
+    <circle cx="662" cy="270" r="21"/><circle cx="592" cy="244" r="17"/>
+    <circle cx="640" cy="240" r="17"/>
+  </g>
+  <rect x="555" y="340" width="130" height="10" rx="5" fill="url(#glow)"/>
+  <rect x="555" y="365" width="130" height="10" rx="5" fill="url(#glow)" opacity="0.7"/>
+  <!-- steam -->
+  <g fill="none" stroke="#ffd9a8" stroke-width="7" stroke-linecap="round" opacity="0.85">
+    <path d="M585 215 C565 190 605 170 585 145 C570 125 595 110 585 92"/>
+    <path d="M625 205 C605 180 645 160 625 135 C610 115 635 100 625 82"/>
+    <path d="M665 215 C645 190 685 170 665 145 C650 125 675 110 665 92"/>
+  </g>
+  </g>
+  <!-- thermometer -->
+  <g transform="translate(150 30) scale(0.78)">
+    <rect x="0" y="0" width="46" height="250" rx="23" fill="#f3e6d8"/>
+    <rect x="15" y="60" width="16" height="200" rx="8" fill="url(#glow)"/>
+    <circle cx="23" cy="285" r="44" fill="#f3e6d8"/>
+    <circle cx="23" cy="285" r="32" fill="#e8541a"/>
+    <rect x="15" y="120" width="16" height="170" fill="#e8541a"/>
+  </g>
+  <!-- title -->
+  <text x="400" y="420" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="92" font-weight="700" fill="#fff3e3" letter-spacing="6">HARVIA</text>
+  <text x="400" y="466" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="26" fill="#ffb347">MyHarvia sauna · Gladys Assistant</text>
+</svg>

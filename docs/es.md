@@ -1,6 +1,6 @@
 # Harvia
 
-Integración de Harvia para Gladys Assistant.
+Controle sus saunas Harvia (controladores Xenio WiFi) desde Gladys mediante la nube MyHarvia.
 
 ## Instalación
 
@@ -10,12 +10,18 @@ Integración de Harvia para Gladys Assistant.
 
 ## Configuración
 
-Abra la pestaña **Configuración** de la integración y rellene los campos solicitados. Cada campo se explica directamente en la pantalla. Guarde: la integración se conecta y muestra su estado.
+Abra la pestaña **Configuración** e introduzca el correo y la contraseña de su cuenta MyHarvia (la de la app móvil MyHarvia). Si quiere, ajuste el intervalo de actualización (mínimo 60 segundos). Haga clic en **Probar la conexión** y guarde. La integración solo usa la nube MyHarvia: la sauna necesita acceso a Internet y no hay conexión local.
 
 ## Uso
 
-Los dispositivos encontrados por la integración aparecen en Gladys. Puede añadirlos a sus paneles y usarlos en sus escenas.
+Abra **Dispositivos → Descubrimiento**: cada sauna de su cuenta aparece con su interruptor, luz, temperatura de la cabina, temperatura objetivo (40–110 °C), un sensor «temperatura objetivo alcanzada» y un sensor de puerta. Añádala a sus paneles y escenas. Los valores se actualizan en el intervalo elegido; un comando se envía enseguida a la nube.
+
+## Escenas y paneles
+
+- **Disparadores**: _Sauna encendida_, _Sauna lista_ (temperatura objetivo alcanzada) y _Sauna apagada_, con filtro por sauna y las variables `temperature` y `target_temperature`.
+- **Acciones**: _Encender una sauna_ (temperatura objetivo y duración opcionales) y _Apagar una sauna_.
+- **Widget**: _Saunas_ muestra la temperatura de la cabina y el estado de cada sauna, con un botón de encendido/apagado.
 
 ## Ayuda
 
-¿Una pregunta o un problema? Pregunte en el [foro de la comunidad Gladys](https://community.gladysassistant.com) o abra un issue en el [repositorio de GitHub](https://github.com/gboulvin/gladys-harvia/issues).
+¿Una pregunta o un problema? Pregunte en el [foro de la comunidad Gladys](https://community.gladysassistant.com) o abra un issue en el [repositorio de GitHub](https://github.com/gboulvin/gladys-harvia/issues). Esta integración no es oficial y no está afiliada a Harvia.
