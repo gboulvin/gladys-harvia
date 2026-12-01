@@ -10,6 +10,8 @@ the notes of the version's GitHub Release.
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-01
+
 ### Added
 
 - Harvia saunas of a MyHarvia account (Xenio WiFi controllers), through the MyHarvia cloud: on/off, light, cabin temperature, target temperature, "target reached" and door sensors.
@@ -26,4 +28,5 @@ the notes of the version's GitHub Release.
 
 - The demo devices, weather provider and demo scene entries of the template.
 
-[Unreleased]: https://github.com/gboulvin/gladys-harvia/commits/main
+[Unreleased]: https://github.com/gboulvin/gladys-harvia/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/gboulvin/gladys-harvia/releases/tag/v1.1.0
