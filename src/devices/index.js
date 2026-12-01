@@ -1,153 +1,223 @@
 // -----------------------------------------------------------------------------
-// Device registry.
+// The sauna hub: everything the entry point needs to drive the MyHarvia cloud.
 //
-// Add or remove device types here. Each device lives in its own file and
-// exposes the same shape:
-//   - key                        : short identifier (used in logs)
-//   - deviceExternalId(gladys)   : the device external_id (for dispatch)
-//   - buildDevice(gladys, config): the discovery payload sent to Gladys. Every
-//     feature carries `name`, `min`, `max`, `read_only` and `has_feedback`,
-//     even a text or image one (min: 0, max: 0): see switchDevice.js
-//   - onPoll(gladys, config)      (optional): periodic read, for a device
-//     published with a `poll_frequency` (see createPoller below)
-//   - onSetValue(gladys, {...})   (optional): run a user command
-//   - onGetImage(gladys, {...})   (optional): fresh camera capture, resolved
-//     as an `image/jpg;base64,...` string (cameras only)
-//   - startPush(gladys, config)   (optional): subscribe to a real-time stream
-//   - transport(gladys, config)   (optional): effective transport of the
-//     device, shown as a badge in Gladys. Either a plain string ('local' |
-//     'cloud' | 'unreachable') or an object `{ transport, degraded, message }`
-//     to also flag the "works, but not nominal" state (orange dot + tooltip)
-//   - identify(gladys, {...})     (optional): make the physical device signal
-//     itself (blink...), used by the `identify` manifest action
-//   - actions                     (optional): manifest action handlers, keyed
-//     by the action `key` declared in gladys-assistant-integration.json
-//   - sceneTriggers               (optional): keys of the manifest
-//     `scene_triggers` the device fires with `gladys.publishSceneEvent`
+//   - discover()          the saunas of the account, as discovery payloads;
+//   - poll() / setValue() read and command ONE sauna (src/devices/sauna.js);
+//   - startSauna() / stopSauna() shared by the scene actions and the widget;
+//   - snapshot()          the last readings, for the dashboard widget.
+//
+// Scene triggers are fired here, on the TRANSITIONS seen between two polls
+// (never one per poll: the core admits 300 events a minute).
 // -----------------------------------------------------------------------------
 
-import { DEVICE_POLL_FREQUENCIES } from '@gladysassistant/integration-sdk';
-import { weatherStation } from './weatherStation.js';
-import { switchDevice } from './switchDevice.js';
-import { light } from './light.js';
-import { plug } from './plug.js';
-import { motionSensor } from './motionSensor.js';
-import { camera } from './camera.js';
+import { DEVICE_POLL_FREQUENCIES, createLogger } from '@gladysassistant/integration-sdk';
+import { HarviaClient } from '../harvia/client.js';
+import {
+  FEATURE,
+  TARGET_MAX,
+  TARGET_MIN,
+  buildDevice,
+  readingFrom,
+  saunaIdFromExternalId,
+  statesFrom,
+} from './sauna.js';
 
-export const DEVICE_BLUEPRINTS = [weatherStation, switchDevice, light, plug, motionSensor, camera];
+const logger = createLogger({ name: 'devices' });
 
-// Every scene trigger key the devices fire: each one must be declared in the
-// manifest `scene_triggers` field, or the core answers 404 (see the tests).
-export const SCENE_TRIGGER_KEYS = DEVICE_BLUEPRINTS.flatMap((bp) => bp.sceneTriggers ?? []);
-
-/**
- * Build the discovery payload for Gladys (all devices).
- */
-export function buildDiscoveredDevices(gladys, config) {
-  return DEVICE_BLUEPRINTS.map((bp) => bp.buildDevice(gladys, config));
-}
-
-/**
- * Find the blueprint that owns a given device, from its external_id
- * (used to route onPoll / onSetValue / onGetImage to the right device).
- */
-export function findBlueprintByDevice(gladys, device) {
-  return DEVICE_BLUEPRINTS.find((bp) => bp.deviceExternalId(gladys) === device.external_id);
-}
+// Scene trigger keys, as declared in the manifest `scene_triggers`.
+export const TRIGGER = {
+  STARTED: 'sauna_started',
+  READY: 'sauna_ready',
+  STOPPED: 'sauna_stopped',
+};
+export const SCENE_TRIGGER_KEYS = Object.values(TRIGGER);
 
 // Gladys' poll ticks drift by a few milliseconds: a read due within the next
 // half-minute runs now, so a 300 s interval does not slip to 360 s.
 const POLL_TOLERANCE_MS = DEVICE_POLL_FREQUENCIES.EVERY_MINUTES / 2;
+const POWER_HEARTBEAT_MS = 30 * 60 * 1000;
+
+export const clampTarget = (value) => Math.min(TARGET_MAX, Math.max(TARGET_MIN, Math.round(value)));
 
 /**
- * Create the `onPoll` dispatcher: route the poll to the owner blueprint, at
- * the refresh interval the user chose (`poll_frequency` config, in seconds).
- *
- * Gladys polls a device at a fixed pace, read once when the device is
- * created and at most once a minute (DEVICE_POLL_FREQUENCIES). The polled
- * devices declare that minute, and the slower interval of the config is
- * applied here by skipping the polls in between: the user can change it at
- * any time, without re-creating the devices.
- *
- * Resolves `true` when the device was read, `false` when the poll was
- * skipped. A read that throws is retried at the next poll.
+ * @param {import('@gladysassistant/integration-sdk').GladysIntegration} gladys
+ * @param {{ createClient?: (credentials: { username: string, password: string }) => object }} [options]
  */
-export function createPoller() {
-  const lastReads = new Map();
-  return async function pollDevice(gladys, device, config) {
-    const blueprint = findBlueprintByDevice(gladys, device);
-    if (!blueprint || typeof blueprint.onPoll !== 'function') {
-      return false;
+export function createHub(
+  gladys,
+  { createClient = (credentials) => new HarviaClient(credentials) } = {},
+) {
+  let client = null;
+  let credentials = '';
+  let pollFrequency = 120;
+  const readings = new Map(); // sauna id -> last reading
+  const lastReads = new Map(); // sauna id -> time of the last cloud read
+
+  const requireClient = () => {
+    if (!client) {
+      throw new Error('Fill in your MyHarvia login and password in the configuration first.');
     }
-    const now = Date.now();
-    const lastRead = lastReads.get(device.external_id);
-    if (
-      lastRead !== undefined &&
-      now - lastRead < config.poll_frequency * 1000 - POLL_TOLERANCE_MS
-    ) {
-      return false;
-    }
-    await blueprint.onPoll(gladys, config);
-    lastReads.set(device.external_id, now);
-    return true;
+    return client;
   };
-}
 
-/**
- * Build the `publishTransports` payload: one entry per blueprint that reports
- * its effective transport (dual-channel devices). Devices with a single,
- * obvious channel simply do not implement `transport()`.
- *
- * A blueprint returns either a plain transport string, or an object
- * `{ transport, degraded, message }` when it needs to flag a degraded state
- * (SDK v0.7+): "it works, but not in the nominal mode" — e.g. local preferred
- * but refused, falling back to cloud. Entries WITHOUT `degraded` clear a
- * previously published degraded state, so nominal blueprints have nothing
- * special to do.
- */
-export function buildTransportEntries(gladys, config) {
-  return DEVICE_BLUEPRINTS.filter((bp) => typeof bp.transport === 'function').map((bp) => {
-    const reported = bp.transport(gladys, config);
-    const entry = typeof reported === 'string' ? { transport: reported } : reported;
-    return { external_id: bp.deviceExternalId(gladys), ...entry };
-  });
-}
-
-/**
- * Make a device signal itself (blink...) so the user can spot it among
- * identical hardware. Resolves `false` when the device has no way to.
- *
- * Written once, reached from three surfaces: the `identify` manifest action
- * (Configuration screen), the `identify_device` scene action (src/scenes.js)
- * and the button of the `demo_status` dashboard widget (src/widgets.js).
- */
-export async function signalDevice(gladys, externalId, config) {
-  const blueprint = findBlueprintByDevice(gladys, { external_id: externalId });
-  if (!blueprint || typeof blueprint.identify !== 'function') {
-    return false;
+  async function publish(saunaId, reading, heartbeat = true) {
+    await gladys.publishChangedStates(
+      statesFrom(gladys, saunaId, reading),
+      heartbeat ? { heartbeat: POWER_HEARTBEAT_MS } : undefined,
+    );
   }
-  await blueprint.identify(gladys, { config });
-  return true;
-}
 
-/**
- * Handler of the `identify` manifest action: make the chosen device signal
- * itself, and say so under the button.
- *
- * `externalId` comes from the action's dynamic select (`"source": "devices"`
- * in the manifest): the Configuration screen populates the options with the
- * integration's OWN created devices (label = device name, value =
- * external_id), so the user never copies an identifier by hand.
- */
-export async function identifyDevice(gladys, externalId, config) {
-  if (!(await signalDevice(gladys, externalId, config))) {
-    return {
-      en: 'This device has no way to signal itself.',
-      fr: 'Cet appareil ne peut pas se signaler.',
+  // One event per TRANSITION, flat `data`: `device` is the filter of the
+  // trigger fields, the rest are the scene variables.
+  async function fireTransitions(saunaId, before, after) {
+    if (!before) {
+      return; // first reading: nothing to compare with
+    }
+    const data = {
+      device: gladys.externalIds('sauna', saunaId).device,
+      temperature: after.temperature ?? null,
+      target_temperature: after.target ?? null,
     };
+    const events = [];
+    if (before.active === false && after.active === true) events.push(TRIGGER.STARTED);
+    if (before.active === true && after.active === false) events.push(TRIGGER.STOPPED);
+    if (after.active !== false && before.ready === false && after.ready === true) {
+      events.push(TRIGGER.READY);
+    }
+    for (const key of events) {
+      await gladys.publishSceneEvent(key, data);
+    }
   }
-  return {
-    en: 'Look around: the device is signalling itself.',
-    fr: "Regardez autour de vous : l'appareil se signale.",
+
+  async function read(saunaId) {
+    const api = requireClient();
+    const [state, telemetry] = await Promise.all([
+      api.getState(saunaId),
+      api.getTelemetry(saunaId).catch((err) => {
+        // Telemetry is best effort: the state alone still tells on/off.
+        logger.warn(`No telemetry for ${saunaId}: ${err.message}`);
+        return {};
+      }),
+    ]);
+    return readingFrom(state, telemetry);
+  }
+
+  const remember = (saunaId, patch) => {
+    const merged = { ...readings.get(saunaId), ...patch };
+    readings.set(saunaId, merged);
+    return merged;
   };
+
+  const hub = {
+    /** (Re)build the cloud client when the login changed. */
+    configure(config) {
+      pollFrequency = config.poll_frequency;
+      const username = String(config.username ?? '').trim();
+      const password = String(config.password ?? '');
+      const next = `${username}\u0000${password}`;
+      if (next === credentials) {
+        return;
+      }
+      credentials = next;
+      readings.clear();
+      lastReads.clear();
+      client = username && password ? createClient({ username, password }) : null;
+    },
+
+    isConfigured: () => client !== null,
+
+    /** The discovery payloads of the saunas of the account. */
+    async discover() {
+      const saunas = await requireClient().listDevices();
+      return saunas.map(({ id, name }) => buildDevice(gladys, id, name));
+    },
+
+    /** Log in and count the saunas: the "Test the connection" action. */
+    async testConnection() {
+      const api = requireClient();
+      await api.login();
+      return (await api.listDevices()).length;
+    },
+
+    /**
+     * Read one sauna and publish it, at the interval the user chose. Gladys
+     * polls at most once a minute: slower intervals skip polls. Resolves
+     * `false` when the poll was skipped.
+     */
+    async poll(device) {
+      const saunaId = saunaIdFromExternalId(device.external_id);
+      if (!saunaId) {
+        return false;
+      }
+      const now = Date.now();
+      const lastRead = lastReads.get(saunaId);
+      if (lastRead !== undefined && now - lastRead < pollFrequency * 1000 - POLL_TOLERANCE_MS) {
+        return false;
+      }
+      const reading = await read(saunaId);
+      lastReads.set(saunaId, now);
+      const before = readings.get(saunaId);
+      readings.set(saunaId, reading);
+      await publish(saunaId, reading);
+      await fireTransitions(saunaId, before, reading);
+      return true;
+    },
+
+    /** The user acted on a feature of the device. */
+    async setValue(device, feature, value) {
+      const saunaId = saunaIdFromExternalId(device.external_id);
+      const key = feature.external_id.split(':').pop();
+      if (key === FEATURE.POWER) {
+        await hub.setActive(saunaId, value === 1);
+      } else if (key === FEATURE.LIGHT) {
+        await requireClient().setState(saunaId, { light: value === 1 ? 1 : 0 });
+        await publish(saunaId, remember(saunaId, { light: value === 1 }), false);
+      } else if (key === FEATURE.TARGET) {
+        const target = clampTarget(value);
+        await requireClient().setState(saunaId, { targetTemp: target });
+        await publish(saunaId, remember(saunaId, { target }), false);
+      } else {
+        throw new Error(`The feature ${key} is read-only`);
+      }
+    },
+
+    async setActive(saunaId, active) {
+      await requireClient().setState(saunaId, { active: active ? 1 : 0 });
+      await publish(saunaId, remember(saunaId, { active }), false);
+    },
+
+    /** Heat the sauna, optionally to a target (°C) for a duration (minutes). */
+    async startSauna(saunaId, { temperature, duration } = {}) {
+      const payload = { active: 1 };
+      if (Number.isFinite(temperature)) payload.targetTemp = clampTarget(temperature);
+      if (Number.isFinite(duration) && duration > 0) payload.onTime = Math.round(duration);
+      await requireClient().setState(saunaId, payload);
+      return publish(
+        saunaId,
+        remember(saunaId, {
+          active: true,
+          ...(payload.targetTemp !== undefined && { target: payload.targetTemp }),
+        }),
+        false,
+      );
+    },
+
+    stopSauna: (saunaId) => hub.setActive(saunaId, false),
+
+    /** Last readings by sauna id (an empty map until the first poll). */
+    snapshot: () => new Map(readings),
+
+    /** Refresh every sauna of the account now (widget and scene refreshes). */
+    async refreshAll() {
+      for (const { id } of await requireClient().listDevices()) {
+        const reading = await read(id);
+        const before = readings.get(id);
+        readings.set(id, reading);
+        lastReads.set(id, Date.now());
+        await publish(id, reading);
+        await fireTransitions(id, before, reading);
+      }
+    },
+  };
+  return hub;
 }

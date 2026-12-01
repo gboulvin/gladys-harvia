@@ -3,177 +3,387 @@
   "type": "device",
   "name": "Harvia",
   "description": {
-    "en": "Saunas Harvia MyHarvia",
-    "fr": "Intégration Harvia pour Gladys Assistant.",
-    "de": "Harvia-Integration für Gladys Assistant.",
-    "es": "Integración de Harvia para Gladys Assistant."
+    "en": "Control your Harvia saunas through the MyHarvia cloud",
+    "fr": "Pilotez vos saunas Harvia via le cloud MyHarvia",
+    "de": "Steuern Sie Ihre Harvia-Saunen über die MyHarvia-Cloud",
+    "es": "Controle sus saunas Harvia mediante la nube MyHarvia"
   },
   "version": "1.0.0",
   "docker_image": "ghcr.io/gboulvin/gladys-harvia:1.0.0",
   "gladys_version": ">=5.1.0",
   "cover_image": "https://raw.githubusercontent.com/gboulvin/gladys-harvia/main/cover.png",
   "categories": ["appliances"],
-  "transports": ["local", "cloud"],
+  "transports": ["cloud"],
   "config_schema": [
     {
       "key": "intro",
       "type": "section",
-      "label": { "en": "Getting started", "fr": "Pour commencer" },
+      "label": {
+        "en": "MyHarvia account",
+        "fr": "Compte MyHarvia",
+        "de": "MyHarvia-Konto",
+        "es": "Cuenta MyHarvia"
+      },
       "description": {
-        "en": "The demo weather station reads real data from the free Open-Meteo API: pick the coordinates to observe. No account, no API key.",
-        "fr": "La station météo de démonstration lit de vraies données via l'API gratuite Open-Meteo : choisissez les coordonnées à observer. Pas de compte, pas de clé d'API."
+        "en": "Sign in with the account of the MyHarvia app (Xenio WiFi controllers). The integration talks to the MyHarvia cloud: your sauna needs internet access.",
+        "fr": "Connectez-vous avec le compte de l'application MyHarvia (contrôleurs Xenio WiFi). L'intégration passe par le cloud MyHarvia : le sauna doit avoir accès à Internet.",
+        "de": "Melden Sie sich mit dem Konto der MyHarvia-App an (Xenio-WiFi-Steuerungen). Die Integration nutzt die MyHarvia-Cloud: Die Sauna braucht Internetzugang.",
+        "es": "Inicie sesión con la cuenta de la app MyHarvia (controladores Xenio WiFi). La integración usa la nube MyHarvia: la sauna necesita acceso a Internet."
       },
       "links": [
         {
-          "url": "https://open-meteo.com/en/docs",
-          "label": { "en": "Open-Meteo documentation", "fr": "Documentation Open-Meteo" }
+          "url": "https://www.harvia.com/",
+          "label": {
+            "en": "Harvia website",
+            "fr": "Site de Harvia",
+            "de": "Harvia-Website",
+            "es": "Sitio de Harvia"
+          }
         }
       ]
     },
     {
-      "key": "latitude",
-      "type": "number",
-      "label": { "en": "Latitude", "fr": "Latitude" },
-      "description": {
-        "en": "Latitude used for the demo weather sensor.",
-        "fr": "Latitude utilisée par le capteur météo de démonstration."
+      "key": "username",
+      "type": "string",
+      "label": {
+        "en": "MyHarvia e-mail",
+        "fr": "E-mail MyHarvia",
+        "de": "MyHarvia-E-Mail",
+        "es": "Correo de MyHarvia"
       },
-      "placeholder": { "en": "e.g. 48.8566", "fr": "ex. 48.8566" },
-      "required": true,
-      "default": 48.8566,
-      "min": -90,
-      "max": 90
+      "placeholder": {
+        "en": "e.g. name@example.com",
+        "fr": "ex. nom@exemple.fr",
+        "de": "z. B. name@beispiel.de",
+        "es": "p. ej. nombre@ejemplo.es"
+      },
+      "required": true
     },
     {
-      "key": "longitude",
-      "type": "number",
-      "label": { "en": "Longitude", "fr": "Longitude" },
-      "description": {
-        "en": "Longitude used for the demo weather sensor.",
-        "fr": "Longitude utilisée par le capteur météo de démonstration."
+      "key": "password",
+      "type": "secret",
+      "label": {
+        "en": "MyHarvia password",
+        "fr": "Mot de passe MyHarvia",
+        "de": "MyHarvia-Passwort",
+        "es": "Contraseña de MyHarvia"
       },
-      "placeholder": { "en": "e.g. 2.3522", "fr": "ex. 2.3522" },
-      "required": true,
-      "default": 2.3522,
-      "min": -180,
-      "max": 180
-    },
-    {
-      "key": "unit",
-      "type": "select",
-      "label": { "en": "Temperature unit", "fr": "Unité de température" },
-      "required": false,
-      "default": "celsius",
-      "options": [
-        { "value": "celsius", "label": { "en": "Celsius", "fr": "Celsius" } },
-        { "value": "fahrenheit", "label": { "en": "Fahrenheit", "fr": "Fahrenheit" } }
-      ]
+      "required": true
     },
     {
       "key": "poll_frequency",
       "type": "number",
-      "label": { "en": "Refresh interval (s)", "fr": "Intervalle de rafraîchissement (s)" },
+      "label": {
+        "en": "Refresh interval (s)",
+        "fr": "Intervalle de rafraîchissement (s)",
+        "de": "Aktualisierungsintervall (s)",
+        "es": "Intervalo de actualización (s)"
+      },
       "description": {
-        "en": "How often sensors are polled, in seconds (one minute minimum).",
-        "fr": "Fréquence d'interrogation des capteurs, en secondes (une minute minimum)."
+        "en": "How often a sauna is read, in seconds (one minute minimum).",
+        "fr": "Fréquence de lecture d'un sauna, en secondes (une minute minimum).",
+        "de": "Wie oft eine Sauna abgefragt wird, in Sekunden (mindestens eine Minute).",
+        "es": "Frecuencia de lectura de una sauna, en segundos (mínimo un minuto)."
       },
       "required": false,
-      "default": 300,
+      "default": 120,
       "min": 60,
       "max": 3600
     }
   ],
   "actions": [
     {
-      "key": "test_weather",
-      "label": { "en": "Test the weather provider", "fr": "Tester le fournisseur météo" },
+      "key": "test_connection",
+      "label": {
+        "en": "Test the connection",
+        "fr": "Tester la connexion",
+        "de": "Verbindung testen",
+        "es": "Probar la conexión"
+      },
       "timeout_seconds": 30
-    },
-    {
-      "key": "identify",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "fields": [
-        {
-          "key": "device",
-          "type": "select",
-          "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
-          "required": true
-        }
-      ]
     }
   ],
   "scene_triggers": [
     {
-      "key": "motion_detected",
-      "label": { "en": "Motion detected", "fr": "Mouvement détecté" },
+      "key": "sauna_started",
+      "label": {
+        "en": "Sauna started",
+        "fr": "Sauna démarré",
+        "de": "Sauna gestartet",
+        "es": "Sauna encendida"
+      },
       "description": {
-        "en": "A demo motion sensor saw a person or an animal move.",
-        "fr": "Un détecteur de démonstration a vu bouger une personne ou un animal."
+        "en": "A sauna was switched on and starts heating.",
+        "fr": "Un sauna a été allumé et commence à chauffer.",
+        "de": "Eine Sauna wurde eingeschaltet und heizt auf.",
+        "es": "Una sauna se encendió y empieza a calentar."
       },
       "fields": [
         {
           "key": "device",
           "type": "select",
           "source": "devices",
-          "label": { "en": "Sensor", "fr": "Détecteur" }
-        },
-        {
-          "key": "target",
-          "type": "multi_select",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" },
-          "options": [
-            { "value": "person", "label": { "en": "Person", "fr": "Personne" } },
-            { "value": "animal", "label": { "en": "Animal", "fr": "Animal" } }
-          ]
+          "label": {
+            "en": "Sauna",
+            "fr": "Sauna",
+            "de": "Sauna",
+            "es": "Sauna"
+          }
         }
       ],
       "variables": [
         {
-          "key": "target",
-          "type": "string",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" }
+          "key": "temperature",
+          "type": "number",
+          "label": {
+            "en": "Cabin temperature (°C)",
+            "fr": "Température de la cabine (°C)",
+            "de": "Kabinentemperatur (°C)",
+            "es": "Temperatura de la cabina (°C)"
+          }
+        },
+        {
+          "key": "target_temperature",
+          "type": "number",
+          "label": {
+            "en": "Target temperature (°C)",
+            "fr": "Température cible (°C)",
+            "de": "Zieltemperatur (°C)",
+            "es": "Temperatura objetivo (°C)"
+          }
+        }
+      ]
+    },
+    {
+      "key": "sauna_ready",
+      "label": {
+        "en": "Sauna ready",
+        "fr": "Sauna prêt",
+        "de": "Sauna bereit",
+        "es": "Sauna lista"
+      },
+      "description": {
+        "en": "A sauna reached its target temperature.",
+        "fr": "Un sauna a atteint sa température cible.",
+        "de": "Eine Sauna hat ihre Zieltemperatur erreicht.",
+        "es": "Una sauna alcanzó su temperatura objetivo."
+      },
+      "fields": [
+        {
+          "key": "device",
+          "type": "select",
+          "source": "devices",
+          "label": {
+            "en": "Sauna",
+            "fr": "Sauna",
+            "de": "Sauna",
+            "es": "Sauna"
+          }
+        }
+      ],
+      "variables": [
+        {
+          "key": "temperature",
+          "type": "number",
+          "label": {
+            "en": "Cabin temperature (°C)",
+            "fr": "Température de la cabine (°C)",
+            "de": "Kabinentemperatur (°C)",
+            "es": "Temperatura de la cabina (°C)"
+          }
+        },
+        {
+          "key": "target_temperature",
+          "type": "number",
+          "label": {
+            "en": "Target temperature (°C)",
+            "fr": "Température cible (°C)",
+            "de": "Zieltemperatur (°C)",
+            "es": "Temperatura objetivo (°C)"
+          }
+        }
+      ]
+    },
+    {
+      "key": "sauna_stopped",
+      "label": {
+        "en": "Sauna stopped",
+        "fr": "Sauna éteint",
+        "de": "Sauna ausgeschaltet",
+        "es": "Sauna apagada"
+      },
+      "description": {
+        "en": "A sauna was switched off.",
+        "fr": "Un sauna a été éteint.",
+        "de": "Eine Sauna wurde ausgeschaltet.",
+        "es": "Una sauna se apagó."
+      },
+      "fields": [
+        {
+          "key": "device",
+          "type": "select",
+          "source": "devices",
+          "label": {
+            "en": "Sauna",
+            "fr": "Sauna",
+            "de": "Sauna",
+            "es": "Sauna"
+          }
+        }
+      ],
+      "variables": [
+        {
+          "key": "temperature",
+          "type": "number",
+          "label": {
+            "en": "Cabin temperature (°C)",
+            "fr": "Température de la cabine (°C)",
+            "de": "Kabinentemperatur (°C)",
+            "es": "Temperatura de la cabina (°C)"
+          }
+        },
+        {
+          "key": "target_temperature",
+          "type": "number",
+          "label": {
+            "en": "Target temperature (°C)",
+            "fr": "Température cible (°C)",
+            "de": "Zieltemperatur (°C)",
+            "es": "Temperatura objetivo (°C)"
+          }
         }
       ]
     }
   ],
   "scene_actions": [
     {
-      "key": "identify_device",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "description": {
-        "en": "Make a device signal itself (the demo light blinks).",
-        "fr": "Fait se signaler un appareil (la lampe de démonstration clignote)."
+      "key": "start_sauna",
+      "label": {
+        "en": "Start a sauna",
+        "fr": "Démarrer un sauna",
+        "de": "Sauna starten",
+        "es": "Encender una sauna"
       },
-      "timeout_seconds": 15,
+      "description": {
+        "en": "Switch a sauna on, optionally with a target temperature and a duration.",
+        "fr": "Allume un sauna, avec si besoin une température cible et une durée.",
+        "de": "Schaltet eine Sauna ein, optional mit Zieltemperatur und Dauer.",
+        "es": "Enciende una sauna, con temperatura objetivo y duración opcionales."
+      },
+      "timeout_seconds": 30,
       "fields": [
         {
           "key": "device",
           "type": "select",
           "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
+          "label": {
+            "en": "Sauna",
+            "fr": "Sauna",
+            "de": "Sauna",
+            "es": "Sauna"
+          },
+          "required": true
+        },
+        {
+          "key": "temperature",
+          "type": "number",
+          "label": {
+            "en": "Target temperature (°C)",
+            "fr": "Température cible (°C)",
+            "de": "Zieltemperatur (°C)",
+            "es": "Temperatura objetivo (°C)"
+          },
+          "required": false,
+          "min": 40,
+          "max": 110
+        },
+        {
+          "key": "duration",
+          "type": "number",
+          "label": {
+            "en": "Duration (minutes)",
+            "fr": "Durée (minutes)",
+            "de": "Dauer (Minuten)",
+            "es": "Duración (minutos)"
+          },
+          "required": false,
+          "min": 1,
+          "max": 720
+        }
+      ],
+      "outputs": [
+        {
+          "key": "active",
+          "type": "boolean",
+          "label": {
+            "en": "Sauna on",
+            "fr": "Sauna allumé",
+            "de": "Sauna eingeschaltet",
+            "es": "Sauna encendida"
+          }
+        }
+      ]
+    },
+    {
+      "key": "stop_sauna",
+      "label": {
+        "en": "Stop a sauna",
+        "fr": "Éteindre un sauna",
+        "de": "Sauna ausschalten",
+        "es": "Apagar una sauna"
+      },
+      "description": {
+        "en": "Switch a sauna off.",
+        "fr": "Éteint un sauna.",
+        "de": "Schaltet eine Sauna aus.",
+        "es": "Apaga una sauna."
+      },
+      "timeout_seconds": 30,
+      "fields": [
+        {
+          "key": "device",
+          "type": "select",
+          "source": "devices",
+          "label": {
+            "en": "Sauna",
+            "fr": "Sauna",
+            "de": "Sauna",
+            "es": "Sauna"
+          },
           "required": true
         }
       ],
       "outputs": [
         {
-          "key": "signalled",
+          "key": "active",
           "type": "boolean",
-          "label": { "en": "Device signalled", "fr": "Appareil signalé" }
+          "label": {
+            "en": "Sauna on",
+            "fr": "Sauna allumé",
+            "de": "Sauna eingeschaltet",
+            "es": "Sauna encendida"
+          }
         }
       ]
     }
   ],
   "widgets": [
     {
-      "key": "demo_status",
-      "label": { "en": "Demo status", "fr": "État de la démo" },
-      "description": {
-        "en": "Live temperature and plug power, plug connection and observed location.",
-        "fr": "Température et puissance en direct, connexion de la prise, position observée."
+      "key": "sauna_status",
+      "label": {
+        "en": "Saunas",
+        "fr": "Saunas",
+        "de": "Saunas",
+        "es": "Saunas"
       },
-      "icon": "activity",
-      "action_timeout_seconds": 15
+      "description": {
+        "en": "Cabin temperature and state of your saunas, with start and stop buttons.",
+        "fr": "Température de la cabine et état de vos saunas, avec boutons marche et arrêt.",
+        "de": "Kabinentemperatur und Status Ihrer Saunen, mit Start- und Stopp-Tasten.",
+        "es": "Temperatura de la cabina y estado de sus saunas, con botones de encendido y apagado."
+      },
+      "icon": "flame",
+      "action_timeout_seconds": 30
     }
   ]
 }
